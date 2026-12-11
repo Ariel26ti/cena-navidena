@@ -4,7 +4,6 @@ import {
   Plus,
   Trash2,
   Lock,
-  Unlock,
   Download,
   Send,
   Users,
@@ -175,7 +174,6 @@ export default function App() {
   const [mainCategory, setMainCategory] = useState('general');
   const [mainOptionId, setMainOptionId] = useState('');
 
-  const [hasSpouse, setHasSpouse] = useState(false);
   const [spouseName, setSpouseName] = useState('');
   const [spouseCategory, setSpouseCategory] = useState('general');
   const [spouseOptionId, setSpouseOptionId] = useState('');
@@ -194,7 +192,7 @@ export default function App() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
     } catch {
-      // ignore storage errors
+      return;
     }
   }, [records]);
 
@@ -262,16 +260,13 @@ export default function App() {
       setErrorMsg('Por favor selecciona una opción de menú para ti.');
       return;
     }
-
-    if (hasSpouse) {
-      if (!spouseName.trim()) {
-        setErrorMsg('Por favor ingresa el nombre de tu esposa.');
-        return;
-      }
-      if (!spouseOptionId) {
-        setErrorMsg('Por favor selecciona una opción de menú para tu esposa.');
-        return;
-      }
+    if (!spouseName.trim()) {
+      setErrorMsg('Por favor ingresa el nombre de tu esposa.');
+      return;
+    }
+    if (!spouseOptionId) {
+      setErrorMsg('Por favor selecciona una opción de menú para tu esposa.');
+      return;
     }
 
     for (let i = 0; i < children.length; i += 1) {
@@ -286,7 +281,7 @@ export default function App() {
     }
 
     const mainOpt = getOptionById(mainOptionId);
-    const spouseOpt = hasSpouse ? getOptionById(spouseOptionId) : null;
+    const spouseOpt = getOptionById(spouseOptionId);
 
     const newRecord = {
       id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
@@ -297,14 +292,12 @@ export default function App() {
         menuCode: mainOpt.code,
         menuTitle: mainOpt.title
       },
-      spouse: hasSpouse
-        ? {
-            name: spouseName.trim(),
-            menuId: spouseOpt.id,
-            menuCode: spouseOpt.code,
-            menuTitle: spouseOpt.title
-          }
-        : null,
+      spouse: {
+        name: spouseName.trim(),
+        menuId: spouseOpt.id,
+        menuCode: spouseOpt.code,
+        menuTitle: spouseOpt.title
+      },
       children: children.map((child) => {
         const opt = getOptionById(child.optionId);
         return {
@@ -324,7 +317,6 @@ export default function App() {
     setMainName('');
     setMainCategory('general');
     setMainOptionId('');
-    setHasSpouse(false);
     setSpouseName('');
     setSpouseCategory('general');
     setSpouseOptionId('');
@@ -623,71 +615,33 @@ export default function App() {
               </section>
 
               <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <span className="text-sm font-semibold text-slate-800">
-                    ¿Asistirá con su esposa?
-                  </span>
-                  <div className="inline-flex bg-slate-100 p-1 rounded-xl self-start">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHasSpouse(false);
-                        setSpouseName('');
-                        setSpouseOptionId('');
-                      }}
-                      className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-                        !hasSpouse
-                          ? 'bg-white text-slate-900 shadow-sm font-semibold'
-                          : 'text-slate-600'
-                      }`}
-                    >
-                      No
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setHasSpouse(true)}
-                      className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
-                        hasSpouse
-                          ? 'bg-white text-emerald-800 shadow-sm font-semibold'
-                          : 'text-slate-600'
-                      }`}
-                    >
-                      Sí
-                    </button>
-                  </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800 mb-1.5">
+                    Nombre de la esposa
+                  </label>
+                  <input
+                    type="text"
+                    value={spouseName}
+                    onChange={(e) => setSpouseName(e.target.value)}
+                    placeholder="Ingresa el nombre de tu esposa"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent text-sm"
+                  />
                 </div>
 
-                {hasSpouse && (
-                  <div className="pt-4 border-t border-slate-100 space-y-5">
-                    <div>
-                      <label className="block text-sm font-semibold text-slate-800 mb-1.5">
-                        Nombre de la esposa
-                      </label>
-                      <input
-                        type="text"
-                        value={spouseName}
-                        onChange={(e) => setSpouseName(e.target.value)}
-                        placeholder="Ingresa el nombre de tu esposa"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent text-sm"
-                      />
-                    </div>
-
-                    <div>
-                      <span className="block text-sm font-semibold text-slate-800 mb-2">
-                        Menú de la esposa (1 opción)
-                      </span>
-                      <MenuSelector
-                        category={spouseCategory}
-                        onCategoryChange={(cat) => {
-                          setSpouseCategory(cat);
-                          setSpouseOptionId('');
-                        }}
-                        selectedOptionId={spouseOptionId}
-                        onSelectOption={setSpouseOptionId}
-                      />
-                    </div>
-                  </div>
-                )}
+                <div>
+                  <span className="block text-sm font-semibold text-slate-800 mb-2">
+                    Menú de la esposa (1 opción)
+                  </span>
+                  <MenuSelector
+                    category={spouseCategory}
+                    onCategoryChange={(cat) => {
+                      setSpouseCategory(cat);
+                      setSpouseOptionId('');
+                    }}
+                    selectedOptionId={spouseOptionId}
+                    onSelectOption={setSpouseOptionId}
+                  />
+                </div>
               </section>
 
               <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
