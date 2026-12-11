@@ -5,10 +5,8 @@ import {
   Trash2,
   Lock,
   Download,
-  Send,
   Users,
   UtensilsCrossed,
-  Phone,
   LogOut,
   CheckCircle2,
   AlertCircle,
@@ -98,7 +96,6 @@ const ALL_OPTIONS = [
 ];
 
 const ADMIN_PIN = '2026';
-const PHONE_KEY = 'cena_navidena_whatsapp_v1';
 
 function MenuSelector({ category, onCategoryChange, selectedOptionId, onSelectOption }) {
   const currentOptions = MENU_DATA[category].options;
@@ -167,10 +164,6 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
-  const [coordinatorPhone, setCoordinatorPhone] = useState(() => {
-    return localStorage.getItem(PHONE_KEY) || '';
-  });
-
   const [mainName, setMainName] = useState('');
   const [mainCategory, setMainCategory] = useState('general');
   const [mainOptionId, setMainOptionId] = useState('');
@@ -187,7 +180,6 @@ export default function App() {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
-  const [phoneSavedNotice, setPhoneSavedNotice] = useState(false);
 
   const fetchRecords = useCallback(async () => {
     setIsLoadingRecords(true);
@@ -233,34 +225,6 @@ export default function App() {
   };
 
   const getOptionById = (id) => ALL_OPTIONS.find((opt) => opt.id === id);
-
-  const buildWhatsAppUrl = (record) => {
-    const lines = [
-      '*CONFIRMACIÓN MENÚ - CENA NAVIDEÑA*',
-      '',
-      `• *${record.main.name}:* ${record.main.menuCode} (${record.main.menuTitle})`
-    ];
-
-    if (record.spouse) {
-      lines.push(
-        `• *${record.spouse.name} (Esposa):* ${record.spouse.menuCode} (${record.spouse.menuTitle})`
-      );
-    }
-
-    record.children.forEach((child, idx) => {
-      lines.push(
-        `• *${child.name} (Hijo/a ${idx + 1}):* ${child.menuCode} (${child.menuTitle})`
-      );
-    });
-
-    lines.push('', `Total personas: ${1 + (record.spouse ? 1 : 0) + record.children.length}`);
-
-    const text = encodeURIComponent(lines.join('\n'));
-    const cleanPhone = coordinatorPhone.replace(/\D/g, '');
-    return cleanPhone
-      ? `https://wa.me/${cleanPhone}?text=${text}`
-      : `https://api.whatsapp.com/send?text=${text}`;
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -376,12 +340,6 @@ export default function App() {
     } else {
       setPinError(true);
     }
-  };
-
-  const handleSavePhone = () => {
-    localStorage.setItem(PHONE_KEY, coordinatorPhone.trim());
-    setPhoneSavedNotice(true);
-    setTimeout(() => setPhoneSavedNotice(false), 2500);
   };
 
   const handleDeleteRecord = async (id) => {
@@ -578,7 +536,7 @@ export default function App() {
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Selección registrada</h2>
                   <p className="text-sm text-slate-500">
-                    Tu pedido ya quedó guardado en el sistema. También puedes enviarlo por WhatsApp.
+                    Tu pedido ya quedó guardado en el sistema.
                   </p>
                 </div>
               </div>
@@ -615,20 +573,20 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="flex flex-col sm:flex-row gap-3">
-                <a
-                  href={buildWhatsAppUrl(lastSubmitted)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Send className="w-4 h-4" />
-                  Enviar respaldo por WhatsApp
-                </a>
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <span>
+                  Si necesitas realizar algún cambio en tu selección, comunícate directamente con{' '}
+                  <strong>Jacqueline Quiroz</strong> al <strong>0990399037</strong> para habilitar
+                  un nuevo registro.
+                </span>
+              </div>
+
+              <div>
                 <button
                   type="button"
                   onClick={handleResetForm}
-                  className="py-3 px-4 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-medium text-sm transition-colors"
+                  className="w-full py-3 px-4 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-medium text-sm transition-colors"
                 >
                   Registrar otra familia
                 </button>
@@ -636,11 +594,12 @@ export default function App() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl text-xs sm:text-sm flex items-center gap-2.5">
-                <Info className="w-4 h-4 text-amber-700 shrink-0" />
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl text-xs sm:text-sm flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <span>
                   <strong>Importante:</strong> Este formulario debe llenarse{' '}
-                  <strong>una sola vez por familia</strong>.
+                  <strong>una sola vez por familia</strong>. En caso de requerir algún cambio
+                  después de enviarlo, comunícate con la persona encargada de la coordinación.
                 </span>
               </div>
 
@@ -861,34 +820,6 @@ export default function App() {
                   Salir
                 </button>
               </div>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <Phone className="w-3.5 h-3.5 text-emerald-700" />
-                WhatsApp de recepción de pedidos (con código de país, ej: 593999999999)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={coordinatorPhone}
-                  onChange={(e) => setCoordinatorPhone(e.target.value)}
-                  placeholder="593987654321"
-                  className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                />
-                <button
-                  type="button"
-                  onClick={handleSavePhone}
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-xl transition-colors"
-                >
-                  Guardar
-                </button>
-              </div>
-              {phoneSavedNotice && (
-                <p className="text-xs text-emerald-700 font-medium">
-                  Número guardado correctamente.
-                </p>
-              )}
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
