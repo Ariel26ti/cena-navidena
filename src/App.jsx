@@ -17,7 +17,7 @@ import {
   Info
 } from 'lucide-react';
 
-const API_URL = 'https://script.google.com/macros/s/AKfycbzTwrfvLECgobFbcSgmbVoka_GIRn4QwNMh2mhv0TI8njZNODnQPpZoDlQ7y8TzfOreGA/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzTwrfvLECgobFbcSgmbVoka_GIRn4QwNMh2mhv0Tl8njZNODnQPpZoDlQ7y8TzfOreGA/exec';
 
 const MENU_DATA = {
   general: {
