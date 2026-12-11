@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Check,
   Plus,
@@ -11,8 +11,13 @@ import {
   Phone,
   LogOut,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  RefreshCw,
+  Loader2,
+  Info
 } from 'lucide-react';
+
+const API_URL = 'https://script.google.com/macros/s/AKfycbzTwrfvLECgobFbcSgmbVoka_GIRn4QwNMh2mhv0TI8njZNODnQPpZoDIQ7y8TzfOreGA/exec';
 
 const MENU_DATA = {
   general: {
@@ -93,7 +98,6 @@ const ALL_OPTIONS = [
 ];
 
 const ADMIN_PIN = '2026';
-const STORAGE_KEY = 'cena_navidena_registros_v1';
 const PHONE_KEY = 'cena_navidena_whatsapp_v1';
 
 function MenuSelector({ category, onCategoryChange, selectedOptionId, onSelectOption }) {
@@ -158,14 +162,11 @@ function MenuSelector({ category, onCategoryChange, selectedOptionId, onSelectOp
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('form');
-  const [records, setRecords] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [records, setRecords] = useState([]);
+  const [isLoadingRecords, setIsLoadingRecords] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+
   const [coordinatorPhone, setCoordinatorPhone] = useState(() => {
     return localStorage.getItem(PHONE_KEY) || '';
   });
@@ -188,13 +189,26 @@ export default function App() {
   const [pinError, setPinError] = useState(false);
   const [phoneSavedNotice, setPhoneSavedNotice] = useState(false);
 
-  useEffect(() => {
+  const fetchRecords = useCallback(async () => {
+    setIsLoadingRecords(true);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      const response = await fetch(API_URL);
+      const data = await response.json();
+      if (data.status === 'ok' && Array.isArray(data.records)) {
+        setRecords(data.records);
+      }
     } catch {
-      return;
+      setErrorMsg('No se pudieron cargar los registros desde la nube.');
+    } finally {
+      setIsLoadingRecords(false);
     }
-  }, [records]);
+  }, []);
+
+  useEffect(() => {
+    if (isUnlocked && activeTab === 'admin') {
+      fetchRecords();
+    }
+  }, [isUnlocked, activeTab, fetchRecords]);
 
   const handleAddChild = () => {
     setChildren((prev) => [
@@ -248,8 +262,9 @@ export default function App() {
       : `https://api.whatsapp.com/send?text=${text}`;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
 
     if (!mainName.trim()) {
@@ -309,8 +324,35 @@ export default function App() {
       })
     };
 
-    setRecords((prev) => [newRecord, ...prev]);
-    setLastSubmitted(newRecord);
+    setIsSubmitting(true);
+    try {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify({
+          action: 'create',
+          record: newRecord
+        })
+      });
+      const result = await response.json();
+      if (result.status === 'ok') {
+        setRecords((prev) => [newRecord, ...prev]);
+        setLastSubmitted(newRecord);
+      } else if (result.status === 'duplicate') {
+        setErrorMsg(
+          result.message ||
+            'Este nombre ya se encuentra registrado. Solo se permite un registro por familia.'
+        );
+      } else {
+        setErrorMsg('Error al guardar el registro. Intenta nuevamente.');
+      }
+    } catch {
+      setErrorMsg('Error de conexión al guardar. Verifica tu internet e intenta otra vez.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleResetForm = () => {
@@ -342,8 +384,25 @@ export default function App() {
     setTimeout(() => setPhoneSavedNotice(false), 2500);
   };
 
-  const handleDeleteRecord = (id) => {
-    setRecords((prev) => prev.filter((item) => item.id !== id));
+  const handleDeleteRecord = async (id) => {
+    setDeletingId(id);
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify({
+          action: 'delete',
+          id: id
+        })
+      });
+      setRecords((prev) => prev.filter((item) => item.id !== id));
+    } catch {
+      setErrorMsg('No se pudo eliminar el registro.');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const summaryCounts = useMemo(() => {
@@ -519,7 +578,7 @@ export default function App() {
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">Selección registrada</h2>
                   <p className="text-sm text-slate-500">
-                    Envía tu confirmación por WhatsApp para finalizar el pedido.
+                    Tu pedido ya quedó guardado en el sistema. También puedes enviarlo por WhatsApp.
                   </p>
                 </div>
               </div>
@@ -564,7 +623,7 @@ export default function App() {
                   className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
                   <Send className="w-4 h-4" />
-                  Enviar pedido por WhatsApp
+                  Enviar respaldo por WhatsApp
                 </a>
                 <button
                   type="button"
@@ -577,6 +636,14 @@ export default function App() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl text-xs sm:text-sm flex items-center gap-2.5">
+                <Info className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>
+                  <strong>Importante:</strong> Este formulario debe llenarse{' '}
+                  <strong>una sola vez por familia</strong>.
+                </span>
+              </div>
+
               {errorMsg && (
                 <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm flex items-center gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -716,9 +783,11 @@ export default function App() {
 
               <button
                 type="submit"
-                className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-3.5 px-6 rounded-xl shadow-sm transition-colors text-sm sm:text-base"
+                disabled={isSubmitting}
+                className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-semibold py-3.5 px-6 rounded-xl shadow-sm transition-colors text-sm sm:text-base flex items-center justify-center gap-2"
               >
-                Confirmar Selección de Menú
+                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isSubmitting ? 'Verificando y guardando...' : 'Confirmar Selección de Menú'}
               </button>
             </form>
           )
@@ -764,7 +833,16 @@ export default function App() {
                   {records.length} familias registradas · {totalPeople} platos en total
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={fetchRecords}
+                  disabled={isLoadingRecords}
+                  className="inline-flex items-center gap-1.5 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition-colors"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isLoadingRecords ? 'animate-spin' : ''}`} />
+                  Actualizar
+                </button>
                 <button
                   type="button"
                   onClick={handleExportExcel}
@@ -847,9 +925,14 @@ export default function App() {
               <h3 className="text-sm font-bold text-slate-900">
                 Registros Individuales ({records.length})
               </h3>
-              {records.length === 0 ? (
+              {isLoadingRecords ? (
+                <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Cargando registros desde la nube...
+                </div>
+              ) : records.length === 0 ? (
                 <p className="text-xs text-slate-500 py-4 text-center">
-                  Aún no hay selecciones registradas en este dispositivo.
+                  Aún no hay selecciones registradas.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -866,10 +949,15 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleDeleteRecord(rec.id)}
-                          className="text-red-600 hover:text-red-700 p-1"
+                          disabled={deletingId === rec.id}
+                          className="text-red-600 hover:text-red-700 p-1 disabled:opacity-40"
                           title="Eliminar registro"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          {deletingId === rec.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
                         </button>
                       </div>
                       <div className="text-slate-700">
